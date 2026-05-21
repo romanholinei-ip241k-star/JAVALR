@@ -29,46 +29,48 @@ public class UserServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
         setCorsHeaders(response);
 
-        String requestParam = request.getParameter("param");
-        String pathInfo = request.getPathInfo();
-        String pathVar = "Не вказано";
+        String jsonArray = DatabaseManager.getAllProductsAsJson();
 
-        if (pathInfo != null && pathInfo.length() > 1) {
-            pathVar = pathInfo.substring(1);
-        }
-
-        HttpSession session = request.getSession(false);
-        String sessionUser = (session != null) ? (String) session.getAttribute("username") : "Гість";
-
-        response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
+        response.setContentType("application/json");
 
         PrintWriter out = response.getWriter();
-        String jsonResponse = String.format(
-                "{\"requestParam\": \"%s\", \"pathVariable\": \"%s\", \"sessionUser\": \"%s\"}",
-                requestParam != null ? requestParam : "null", pathVar, sessionUser
-        );
-        out.print(jsonResponse);
+        out.print(jsonArray);
         out.flush();
     }
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        request.setCharacterEncoding("UTF-8");
         setCorsHeaders(response);
 
-        HttpSession session = request.getSession();
-        session.setAttribute("username", "Max");
+        // Витягуємо дані, які надіслав React
+        String name = request.getParameter("name");
+        String brand = request.getParameter("brand");
+        String category = request.getParameter("category");
+        String priceStr = request.getParameter("price");
 
-        Cookie userCookie = new Cookie("client_type", "client");
-        userCookie.setMaxAge(60 * 60);
-        userCookie.setPath("/");
-        response.addCookie(userCookie);
-
-        response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
+        response.setContentType("application/json");
+        java.io.PrintWriter out = response.getWriter();
 
-        PrintWriter out = response.getWriter();
-        out.print("{\"status\": \"Success\", \"message\": \"Сесію успішно створено, кукі додано!\"}");
+        // Перевіряємо, чи всі поля заповнені
+        if (name != null && brand != null && category != null && priceStr != null) {
+            try {
+                double price = Double.parseDouble(priceStr);
+                boolean success = DatabaseManager.addProduct(name, brand, category, price);
+
+                if (success) {
+                    out.print("{\"status\":\"success\", \"message\":\"Товар успішно додано!\"}");
+                } else {
+                    out.print("{\"status\":\"error\", \"message\":\"Помилка збереження в базу\"}");
+                }
+            } catch (NumberFormatException e) {
+                out.print("{\"status\":\"error\", \"message\":\"Ціна має бути числовим значенням!\"}");
+            }
+        } else {
+            out.print("{\"status\":\"error\", \"message\":\"Заповніть всі поля!\"}");
+        }
         out.flush();
     }
 }
